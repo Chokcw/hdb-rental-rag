@@ -60,8 +60,8 @@ for each question), answering, and judging in evals.
 
 ## How I evaluated it
 
-46 hand-written questions: 33 facts, tables and computations, 2 source conflicts, 2 multi-page
-questions, 2 that should go to SQL, and 3 that should be declined or hedged. Each answerable question
+46 hand-written questions: 33 facts, 2 tables, 1 computation, 2 source conflicts, 2 multi-page
+questions, 2 that should go to SQL, 3 that should be declined or hedged, and 1 known gap. Each answerable question
 names the pages that contain the answer and a verbatim evidence quote, so the labels can be checked
 against the corpus. Retrieval is scored by hit@k; answers by seven metrics: `status_ok`,
 `citations_valid`, `cites_right_page`, `correct`, `grounded`, `conflict_handled` and a strict `pass`

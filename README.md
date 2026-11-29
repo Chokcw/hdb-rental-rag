@@ -115,7 +115,7 @@ python evals/run_retrieval.py --check                          # every quoted ev
 python evals/run_retrieval.py --alpha 0 0.3 0.5 0.7 1 --k 3 5 --misses
 ```
 
-`questions.yaml` holds 46 questions: 33 facts, tables and computations, 2 source conflicts
+`questions.yaml` holds 46 questions: 33 facts, 2 tables, 1 computation, 1 known gap, 2 source conflicts
 (bedroom fee $9 vs $10; tenant cap date 2028 vs 2026), 2 multi-page questions, 2 that should
 route to SQL, and 3 that should be declined or hedged. Each answerable question lists the pages
 that contain the answer and a verbatim `evidence` quote. Reference answers are drafts; review
