@@ -4,6 +4,8 @@ Crawls official sources on HDB rentals into markdown, splits them into chunks, i
 them in Weaviate for search, and loads HDB's rental datasets from data.gov.sg into
 SQLite for price questions.
 
+**Write-up:** [docs/WRITEUP.md](docs/WRITEUP.md) covers the architecture, design decisions, eval results and limits.
+
 ## Files
 
 | File | What it does |
