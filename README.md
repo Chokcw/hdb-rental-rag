@@ -19,6 +19,7 @@ SQLite for price questions.
 | `search.py` | `retrieve(question, k, alpha, audience)` — hybrid keyword + meaning search |
 | `llm.py` | Chat model via OpenRouter/OpenAI (`CHAT_MODEL` in `.env`) |
 | `answer.py` | Question to cited answer: retrieve, build prompt, generate, check citations |
+| `app.py` | Demo web page (Streamlit) over `answer()`: status, cited answer, sources, retrieved passages |
 | `tracing.py` | LangSmith tracing in one file; does nothing unless switched on |
 | `test_chunker.py` | Chunker tests (`python test_chunker.py`) |
 | `evals/questions.yaml` | 46 eval questions with reference answers, source pages and quoted evidence |
@@ -77,6 +78,17 @@ owner of a topic (HDB for flat rules, IRAS for tax) when sources disagree, and s
 `STATUS:` line (`answered`, `partial` or `not_covered`) so declines can be scored. Code, not the
 model, builds the Sources list and checks that every cited number exists. Set `CHAT_MODEL` in
 `.env` (default `openai/gpt-4o-mini`; any OpenRouter model id works).
+
+### Demo page
+
+```bash
+streamlit run app.py
+```
+
+Ask a question (or click an example in the sidebar). The page shows whether the sources fully
+answered it, the cited answer, links to the official pages, and the exact passages the model was
+given. The sidebar sets who is asking, `k` and `alpha`. It calls the same `answer()` as the CLI
+and evals. It needs the index built first (`python index.py`) and a key in `.env`.
 
 ### Tracing (LangSmith)
 
