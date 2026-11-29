@@ -1,0 +1,18 @@
+# Extra routing-only questions. The router is also tested on every question in questions.yaml
+# (route_sql -> sql, everything else -> rag). These add cases that look like rent-data questions but
+# are rules questions, and rent-data questions phrased differently.
+#   route: sql = answer from the rent tables; rag = answer from the rules pages
+questions:
+  - {route: sql, question: "What is the average rent for a 3-room flat in Bedok?"}
+  - {route: sql, question: "Which town has the highest median rent for 5-room flats?"}
+  - {route: sql, question: "How have median rents for 4-room flats in Jurong West changed since 2023?"}
+  - {route: sql, question: "How many rental approvals were there for executive flats in 2025?"}
+  - {route: sql, question: "Is Tampines cheaper to rent in than Bedok for a 4-room flat?"}
+  - {route: sql, question: "What did 2-room flats in Queenstown rent for last quarter?"}
+  # look like data questions, but are rules or calculations
+  - {route: rag, question: "How many bedrooms can I rent out in a 3-room flat?"}
+  - {route: rag, question: "What is the minimum rental period for an HDB flat?"}
+  - {route: rag, question: "Do I need to pay stamp duty on a tenancy at $2,500 a month?"}
+  - {route: rag, question: "How much does it cost to apply to rent out my whole flat?"}
+  - {route: rag, question: "How many tenants can I have in a 5-room flat?"}
+  - {route: rag, question: "Can I raise the rent in the middle of a lease?"}

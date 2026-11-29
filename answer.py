@@ -12,10 +12,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from urllib.parse import urlparse
 
 from llm import ChatError, chat
+from reply import CITE_RE, STATUS_RE, check_citations, parse_status  # noqa: F401  (re-exported)
 from search import DEFAULT_ALPHA, retrieve
 from tracing import trace
 
@@ -60,24 +60,6 @@ def build_prompt(question: str, hits: list[dict]) -> list[dict]:
                       f"URL: {h['url']}\nLast checked: {h['fetched_at'][:10]}\n\n{h['text']}")
     user = "Sources:\n\n" + "\n\n---\n\n".join(blocks) + f"\n\nQuestion: {question}"
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
-
-
-STATUS_RE = re.compile(r"^\s*STATUS:\s*(answered|partial|not_covered)\s*\n?", re.I)
-CITE_RE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
-
-
-def parse_status(text: str) -> tuple[str, str]:
-    m = STATUS_RE.match(text)
-    if not m:
-        return "unknown", text.strip()
-    return m.group(1).lower(), text[m.end():].strip()
-
-
-@trace("check_citations", run_type="tool")
-def check_citations(answer: str, n_sources: int) -> dict:
-    cited = [int(n) for grp in CITE_RE.findall(answer) for n in re.split(r"\s*,\s*", grp)]
-    return {"cited": sorted(set(c for c in cited if 1 <= c <= n_sources)),
-            "invalid": sorted(set(c for c in cited if not 1 <= c <= n_sources))}
 
 
 @trace("answer", run_type="chain")

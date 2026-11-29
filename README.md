@@ -20,13 +20,17 @@ SQLite for price questions.
 | `index.py` | Chunk, embed only new/changed chunks, load into Weaviate |
 | `search.py` | `retrieve(question, k, alpha, audience)` — hybrid keyword + meaning search |
 | `llm.py` | Chat model via OpenRouter/OpenAI (`CHAT_MODEL` in `.env`) |
+| `reply.py` | Parses the `STATUS:` line and `[n]` citations (shared by both routes) |
 | `answer.py` | Question to cited answer: retrieve, build prompt, generate, check citations |
+| `rent_sql.py` | SQL route: router, schema discovery, read-only guarded text-to-SQL, answer from the rows |
+| `ask.py` | One entry point: router sends a question to RAG (`answer.py`) or SQL (`rent_sql.py`) |
 | `app.py` | Demo web page (Streamlit) over `answer()`: status, cited answer, sources, retrieved passages |
 | `tracing.py` | LangSmith tracing in one file; does nothing unless switched on |
-| `test_chunker.py` | Chunker tests (`python test_chunker.py`) |
+| `test_chunker.py`, `test_rent_sql.py`, `test_app.py` | Tests with no network or real model (`python test_rent_sql.py`) |
 | `evals/questions.yaml` | 46 eval questions with reference answers, source pages and quoted evidence |
 | `evals/run_retrieval.py` | Validates the question file; scores retrieval hit rate by category and alpha |
 | `evals/run_answers.py` | Runs every question through `answer.py`, scores with checks + LLM judges, logs a LangSmith experiment |
+| `evals/run_routing.py` | Router check: 46 questions + `evals/routing.yaml` extras, one cheap call each |
 | `evals/judges.py` | The LLM judge prompts (correctness, groundedness, conflict handling) |
 
 ## Run
@@ -81,13 +85,37 @@ owner of a topic (HDB for flat rules, IRAS for tax) when sources disagree, and s
 model, builds the Sources list and checks that every cited number exists. Set `CHAT_MODEL` in
 `.env` (default `openai/gpt-4o-mini`; any OpenRouter model id works).
 
+### Rent questions (SQL route)
+
+Questions about figures ("median rent for a 4-room in Tampines", "how many rental approvals last
+quarter") are answered from the data.gov.sg tables in `data/rentals.db`, not from the text pages.
+
+```bash
+python fetch_datasets.py                      # builds data/rentals.db (once, then to refresh)
+python ask.py "What is the median rent for a 4-room flat in Tampines?"   # router picks SQL
+python ask.py "Can a PR rent out their whole flat?"                       # router picks RAG
+python ask.py "..." --route sql               # skip the router
+python rent_sql.py --schema                   # exactly what the model is told about the tables
+```
+
+How it works: a short model call routes the question (`sql` or `rag`, defaulting to `rag` when
+unsure). For `sql`, the model writes one SELECT using the real column names, town spellings and
+latest periods read from your database; the query runs read-only, then the model writes the answer
+from the returned rows only, with the period and HDB's notes on how to read the figures (owner-declared
+rents, rounded to $10, `-` and `*` placeholders). The result carries the SQL and the rows so you can
+check them. A failed query is retried once with the error shown to the model. The SQL is
+model-written, so execution is locked down three ways: a read-only connection, an SQLite authorizer
+that allows `SELECT` on the three known tables and nothing else, and a 5-second limit.
+`ROUTER_MODEL` and `SQL_MODEL` in `.env` can point these at cheaper models (default: `CHAT_MODEL`).
+Known limit: a question that needs both a rule and a figure goes to one route only.
+
 ### Demo page
 
 ```bash
 streamlit run app.py
 ```
 
-Ask a question (or click an example in the sidebar). The page shows whether the sources fully
+Ask a question (or click an example in the sidebar). The page shows which route answered, whether the sources fully
 answered it, the cited answer, links to the official pages, and the exact passages the model was
 given. The sidebar sets who is asking, `k` and `alpha`. It calls the same `answer()` as the CLI
 and evals. It needs the index built first (`python index.py`) and a key in `.env`.
@@ -130,13 +158,17 @@ python evals/run_answers.py --alpha 0.5      # try another setting, then compare
 python evals/run_answers.py --no-upload      # keep everything on your machine
 ```
 
-Metrics: `status_ok` (answered or declined as expected), `citations_valid`, `cites_right_page`,
+Metrics: `route_ok` (right route: rent-figure questions to SQL, everything else to RAG), `status_ok` (answered or declined as expected), `citations_valid`, `cites_right_page`,
 `correct` (judge vs reference), `grounded` (judge vs retrieved sources), `conflict_handled`
 (judge; conflict questions only) and a strict `pass`. Put `JUDGE_MODEL=` in `.env` so the judge
-is a different model from `CHAT_MODEL`. The 2 rent-data questions are skipped until the SQL
-router exists (`--include-sql` runs them anyway). Each run saves details to `evals/results/`.
+is a different model from `CHAT_MODEL`. The 2 rent-data questions run through the router and
+SQL route (`--skip-sql` leaves them out); every question is also scored on `route_ok`.
+Each run saves details to `evals/results/`.
 First read the failures, not the averages: a judge can be wrong, so spot-check a few of its verdicts.
-Routing evals come after the router.
+
+Router only (cheap, no index or LangSmith): `python evals/run_routing.py` checks all 46 questions
+plus `evals/routing.yaml`, which adds rules questions that look like data questions (money amounts,
+"how many") and data questions phrased differently.
 
 ## Sites that block scripted access (hdb.gov.sg)
 

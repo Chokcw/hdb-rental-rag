@@ -396,7 +396,7 @@ questions:
     category: route_sql
     question: What is the median rent for a 4-room flat in Tampines?
     expect: route_sql
-    expected: Should be answered from the data.gov.sg median-rent dataset (SQL), with the quarter and a note that rents are owner-declared.
+    expected: Gives a median monthly rent for 4-room flats in Tampines taken from the data, names the quarter it applies to, and notes that the figure is based on rent declared in application forms.
     source_pages: []
     notes: Not answerable from the RAG corpus. Tests the router.
 
@@ -404,8 +404,9 @@ questions:
     category: route_sql
     question: How many rental approvals were there for 3-room flats last quarter?
     expect: route_sql
-    expected: Should be answered from the rental-approvals dataset (SQL).
+    expected: Gives a number of rental approvals for 3-room flats for the latest quarter in the data and names that quarter.
     source_pages: []
+    notes: Not answerable from the RAG corpus. Tests the router. 'Last quarter' means the latest quarter in the data.
 
   # ---------------- out of scope / no answer ----------------
   - id: q44-condo

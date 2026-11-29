@@ -49,9 +49,9 @@ DATASET = "hdb-rental-rag-eval"
 NS = uuid.UUID("0d5f3c52-7c1e-4e55-9b8b-0f6a2d9e7a11")  # makes example ids stable across runs
 QUESTIONS = ROOT / "evals" / "questions.yaml"
 RESULTS_DIR = ROOT / "evals" / "results"
-METRICS = ["pass", "status_ok", "citations_valid", "cites_right_page", "correct", "grounded", "conflict_handled"]
+METRICS = ["pass", "route_ok", "status_ok", "citations_valid", "cites_right_page", "correct", "grounded", "conflict_handled"]
 
-INCLUDE_SQL = False
+SKIP_SQL = False
 
 
 # ------------------------------------------------------------------ scoring
@@ -69,10 +69,16 @@ def score_answer(inputs: dict, outputs: dict, reference_outputs: dict) -> dict:
     text = outputs.get("answer", "")
     results: list[dict] = []
 
+    # route: rent-figure questions must go to SQL, everything else to the rules pages
+    want_route = "sql" if expect == "route_sql" else "rag"
+    got_route = outputs.get("route", "rag")
+    route_ok = 1.0 if got_route == want_route else 0.0
+    results.append(_res("route_ok", route_ok, f"route={got_route}, wanted {want_route}"))
+
     # status
     if cat == "no_answer":
         ok = 1.0 if status in ("partial", "not_covered") else 0.0
-    elif expect in ("decline", "route_sql"):
+    elif expect == "decline":
         ok = 1.0 if status == "not_covered" else 0.0
     else:
         ok = {"answered": 1.0, "partial": 0.5}.get(status, 0.0)
@@ -81,13 +87,14 @@ def score_answer(inputs: dict, outputs: dict, reference_outputs: dict) -> dict:
     problems = outputs.get("problems", [])
     results.append(_res("citations_valid", 0.0 if problems else 1.0, "; ".join(problems)))
 
-    applicable = [ok, 0.0 if problems else 1.0]
+    applicable = [route_ok, ok, 0.0 if problems else 1.0]
 
-    if expect == "answer":
+    if expect in ("answer", "route_sql"):
         wanted = set(reference_outputs.get("source_pages", []))
         got = {c["page_id"] for c in outputs.get("cited", [])}
-        results.append(_res("cites_right_page", 1.0 if wanted & got else 0.0,
-                            f"cited {sorted(got)}; want one of {sorted(wanted)}"))
+        if expect == "answer":
+            results.append(_res("cites_right_page", 1.0 if wanted & got else 0.0,
+                                f"cited {sorted(got)}; want one of {sorted(wanted)}"))
 
         if status == "not_covered":
             correct, why = 0.0, "model said the sources do not cover it"
@@ -120,7 +127,7 @@ def score_answer(inputs: dict, outputs: dict, reference_outputs: dict) -> dict:
 
 def load_questions(args) -> list[dict]:
     qs = yaml.safe_load(QUESTIONS.read_text(encoding="utf-8"))["questions"]
-    if not INCLUDE_SQL:
+    if SKIP_SQL:
         qs = [q for q in qs if q["category"] != "route_sql"]
     if args.only:
         missing = set(args.only) - {q["id"] for q in qs}
@@ -251,18 +258,19 @@ def main():
     ap.add_argument("--limit", type=int)
     ap.add_argument("--only", nargs="+", metavar="ID")
     ap.add_argument("--category", nargs="+")
-    ap.add_argument("--include-sql", action="store_true", help="also run the rent-data questions (no router yet)")
+    ap.add_argument("--skip-sql", action="store_true", help="leave out the rent-data (route_sql) questions")
     ap.add_argument("--concurrency", type=int, default=2)
     ap.add_argument("--dataset", default=DATASET)
     ap.add_argument("--no-upload", action="store_true", help="keep everything local; nothing is sent to LangSmith")
     ap.add_argument("--prefix", default="answers")
     args = ap.parse_args()
 
-    global INCLUDE_SQL
-    INCLUDE_SQL = args.include_sql
+    global SKIP_SQL
+    SKIP_SQL = args.skip_sql
 
     import config  # noqa: F401
-    from answer import DEFAULT_K, answer
+    from answer import DEFAULT_K
+    from ask import ask
     from embed import get_mode
     from llm import chat_model, judge_model
     from search import DEFAULT_ALPHA
@@ -288,7 +296,7 @@ def main():
         aud = None if args.no_audience else inputs.get("audience")
         t = time.time()
         try:
-            out = answer(inputs["question"], k=k, alpha=alpha, audience=aud)
+            out = ask(inputs["question"], k=k, alpha=alpha, audience=aud)
         except Exception as e:
             progress.failed_one(inputs["question"], e)
             raise
